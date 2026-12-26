@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e1e1f" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Xinhdesk">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; img-src 'self' blob: data:; connect-src 'self' https: wss:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Xinhdesk Web</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+/* Cùng bảng màu với app (src/kit.rs theme): sáng và tối theo máy. */
+:root{--accent:#0a84ff;--accent-soft:#d6e5f6;--sidebar:#e9e9ee;--content:#f2f2f5;--card:#fff;--line:rgba(0,0,0,.08);
+--text:#1d1d1f;--muted:#6e6e73;--faint:#a1a1a6;--good:#30b94d;--warn:#e8a10c;--control:#fff;--track-off:rgba(0,0,0,.12);--bad:#ff3b30}
+@media (prefers-color-scheme:dark){:root{--accent-soft:#1a3450;--sidebar:#2b2b2e;--content:#1e1e1f;--card:#2a2a2c;--line:rgba(255,255,255,.07);
+--text:#f5f5f7;--muted:#98989d;--faint:#6c6c70;--good:#32d74b;--warn:#ffb340;--control:#3a3a3c;--track-off:rgba(255,255,255,.16);--bad:#ff453a}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--content);color:var(--text);font:15px "Segoe UI",-apple-system,system-ui,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+#login{max-width:460px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 16px 32px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.brand img{width:56px;height:56px}
+.brand b{display:block;font-size:20px;font-weight:600}
+.state{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin-top:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.dot.warn{background:var(--warn)}.dot.good{background:var(--good)}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13.5px;line-height:1.45;margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:50px}
+.row+.row{border-top:1px solid var(--line)}
+.row .l{flex:1;min-width:0}
+.row .l span{display:block}
+.row .l small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.35}
+.row input[type=text],.row input[type=password]{width:52%;min-width:0;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--control);font-size:16px;text-align:left}
+.row input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+#code{text-transform:uppercase;letter-spacing:2px;font-family:ui-monospace,Consolas,Menlo,monospace}
+/* Nút gạt như kit::switch */
+.sw{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:12px;background:var(--track-off);position:relative;flex:none;margin:0;cursor:pointer;transition:background .15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.sw:checked{background:var(--accent)}.sw:checked::after{left:20px}
+.primary{width:100%;padding:12px;border:0;border-radius:9px;background:var(--accent);color:#fff;font-weight:600;font-size:15px;cursor:pointer}
+.primary:disabled{opacity:.5}
+#status{min-height:20px;margin:12px 2px 0;color:var(--muted);font-size:13px;line-height:1.45}
+#status.err{color:var(--bad)}
+.note{padding:11px 13px;border-radius:12px;background:color-mix(in srgb,var(--warn) 18%,transparent);font-size:12.5px;line-height:1.5;color:var(--text)}
+#view{display:none;position:fixed;inset:0;flex-direction:column;background:var(--content)}
+#top{display:flex;gap:8px;align-items:center;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:var(--sidebar);border-bottom:1px solid var(--line)}
+#top img{width:28px;height:28px}
+#top .t{flex:1;min-width:0;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--control);font-size:14px;cursor:pointer}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;background:#1c1c1e}
+#s,#cv{max-width:100%;max-height:100%;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#msg{position:absolute;left:0;right:0;top:45%;text-align:center;color:#98989d;padding:0 16px;font-size:14px}
+#bar{display:flex;gap:6px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:var(--sidebar);border-top:1px solid var(--line)}
+#bar .btn{flex:1;padding:11px 0}
+#kb{position:fixed;opacity:0;left:-100px;top:0}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="brand">
+    <img src="icon.png" alt="">
+    <div><b>Xinhdesk</b><div class="state"><span class="dot" id="dot"></span><span id="state">Chưa kết nối</span></div></div>
+  </div>
+  <h1>Điều khiển từ xa</h1>
+  <p class="sub">Trên máy tính, vào trang <b>Kết nối</b> và bật <b>Điều khiển từ xa bằng trang web</b>. Dùng được ở mọi mạng: 4G, Wi-Fi quán…</p>
+  <form id="f" autocomplete="on">
+    <div class="card">
+      <div class="row"><label class="l" for="code"><span>ID máy tính</span><small>6 ký tự, ở mục Kết nối qua ID</small></label>
+        <input id="code" type="text" inputmode="text" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="64" required></div>
+      <div class="row"><label class="l" for="pw"><span>Mật khẩu</span></label>
+        <input id="pw" type="password" autocomplete="current-password" required></div>
+      <div class="row"><label class="l" for="remember"><span>Nhớ ID trên máy này</span><small>Mật khẩu không được lưu</small></label>
+        <input id="remember" class="sw" type="checkbox" checked></div>
+    </div>
+    <button id="go" class="primary" type="submit">Kết nối</button>
+  </form>
+  <div id="status"></div>
+  <div class="note" style="margin-top:18px">Chỉ nhập mật khẩu khi thanh địa chỉ là <b>psyokaev.github.io</b>. Điện thoại và máy tính nói chuyện mã hoá đầu cuối; máy chuyển tiếp ở giữa không đọc được.</div>
+  <div id="ver" style="margin-top:12px;color:var(--faint);font-size:12px;text-align:center"></div>
+</div>
+<div id="view">
+  <div id="top"><img src="icon.png" alt=""><span class="t"><span class="dot good"></span><span id="title"></span></span><button class="btn" id="cambtn" title="Dùng camera điện thoại làm camera cho máy tính">📷</button><button class="btn" id="micbtn" title="Dùng micro điện thoại làm micro cho máy tính">🎙</button><button class="btn" id="kbbtn">⌨ Gõ</button><button class="btn" id="bye">Ngắt</button></div>
+  <div id="stage"><img id="s" alt=""><canvas id="cv" style="display:none"></canvas><div id="msg">Đang lấy hình…</div></div>
+  <div id="bar"><button class="btn" data-k="13">Enter</button><button class="btn" data-k="8">⌫</button><button class="btn" data-k="27">Esc</button><button class="btn" data-k="9">Tab</button><button class="btn" id="br">Chuột phải</button></div>
+  <input id="kb" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+  <video id="cam" playsinline muted style="display:none"></video>
+</div>
+<script type="module" src="app.js?v=20261226-1902"></script>
+</body>
+</html>
